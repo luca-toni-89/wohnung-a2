@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-const $=id=>document.getElementById(id),pi=Math.PI,P=41.67,H=2.5,D=2.80,scene=new T.Scene(),house=new T.Group(),camera=new T.PerspectiveCamera(70,1,.025,100),renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+const $=id=>document.getElementById(id),pi=Math.PI,P=41.67,H=2.5,D=2.80,scene=new T.Scene(),house=new T.Group(),camera=new T.PerspectiveCamera(70,1,.09,85),renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
 document.body.prepend(renderer.domElement);scene.add(house)
 const X=x=>(x-700)/P,Z=z=>(z-510)/P
 let seed=337,rnd=()=>((seed=seed*16807%2147483647)/2147483647)
@@ -20,7 +20,7 @@ if(kind=='stone')for(let i=0;i<110;i++){let y=rnd()*1400-350;g.beginPath();g.mov
 if(kind=='tile'){g.fillStyle='#958e84';for(let i=0;i<1024;i+=256){g.fillRect(i,0,2,1024);g.fillRect(0,i,1024,2)}}
 }
 let data=g.getImageData(0,0,1024,1024);for(let i=0;i<data.data.length;i+=4){let a=(rnd()-.5)*(kind=='grass'?65:kind=='stone'?29:12);for(let k=0;k<3;k++)data.data[i+k]+=a}g.putImageData(data,0,0)
-let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;return new T.MeshStandardMaterial({map:t,roughness:.83,name:kind})
+let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.minFilter=T.LinearMipmapLinearFilter;return new T.MeshStandardMaterial({map:t,roughness:.83,name:kind})
 }
 let wood=texture('oak'),tile=texture('tile'),stone=texture('stone'),grass=texture('grass'),white='#f9f7f0',wall='#f2efe7',oak='#bb9168',dark='#323331',grey='#90897f',sage='#718176',sand='#d6c6ac',glass=new T.MeshStandardMaterial({color:0xb8d6da,transparent:true,opacity:.14,depthWrite:false,side:T.DoubleSide}),mats={}
 function mat(c){return typeof c=='string'?mats[c]??=new T.MeshStandardMaterial({color:c,roughness:.78}):c}
@@ -32,7 +32,11 @@ let o=new T.Mesh(g,mat(c));o.position.set(X(x),y,Z(z));o.rotation.y=-a;group.add
 function b(x,z,w,d,h,y,c,a=0){return add(new T.BoxGeometry(w/P,h,d/P),c,x,y+h/2,z,a)}
 function cyl(x,z,r,h,y,c,r2=r){return add(new T.CylinderGeometry(r/P,r2/P,h,32),c,x,y+h/2,z)}
 function ball(x,z,w,d,h,y,c,a=0){let g=new T.SphereGeometry(1,16,10);g.scale(w/P,h,d/P);return add(g,c,x,y,z,a)}
-function slab(coords,c,y=0,th=.11){let s=new T.Shape(coords.map(([x,z])=>new T.Vector2(X(x),-Z(z))));let g=new T.ExtrudeGeometry(s,{depth:th,bevelEnabled:false});g.rotateX(-pi/2);add(g,c,700,y-th,510)}
+function slab(coords,c,y=0,th=.11,holes=[]){
+const points=ring=>ring.map(([x,z])=>new T.Vector2(X(x),-Z(z)))
+const s=new T.Shape(points(coords))
+for(const ring of holes)s.holes.push(new T.Path(points(ring)))
+let g=new T.ExtrudeGeometry(s,{depth:th,bevelEnabled:false});g.rotateX(-pi/2);add(g,c,700,y-th,510)}
 function floor(x,z,u,v,c=wood,y=0){b((x+u)/2,(z+v)/2,u-x,v-z,.12,y-.12,c)}
 function block(x,z,u,v,w=0){blocks[l+1].push([x,z,u,v,w/2])}
 function line(x,z,u,v,w,h,y,c){return b((x+u)/2,(z+v)/2,Math.hypot(u-x,v-z),w,h,y,c,Math.atan2(v-z,u-x))}
@@ -79,8 +83,10 @@ function garage(){
  line(...a,...d,7,H+.17,0,concrete);line(...a,...d,7.3,.24,.77,band);line(...a,...d,7.35,.15,0,'#565f60');block(...a,...d,7)}
  poly.forEach((a,i)=>{if(i>=25&&i<=29)return;wallRun(a,poly[(i+1)%poly.length])})
  // Open passage at the apartment, perimeter return and floor sill.
- floor(683,609,726,616,wood);block(519,618,683,618,4)
- function stripe(u,v,a,d,w=1.6){line(...G(u,v),...G(a,d),w,.008,-.005,paint)}
+ slab([[683,610],[726,610],[726,612],[695,612],[695,618],[683,618]],wood);block(519,618,683,618,4)
+ const marking=mat(paint).clone()
+ Object.assign(marking,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
+ function stripe(u,v,a,d,w=1.6){line(...G(u,v),...G(a,d),w,.006,-.012,marking)}
  for(let v of [273,352,421,485,598,662,718]){
  const left=755
  for(let [a,d] of [[left,871],[1006,1118]])stripe(a,v,d,v)
@@ -132,7 +138,7 @@ for(l=-1;l<=1;l++){
 base=new T.Group();base.name=['Untergeschoss','Erdgeschoss','Obergeschoss'][l+1];base.position.y=l*D;house.add(base)
 let shell=group=new T.Group();base.add(shell);furn=new T.Group();base.add(furn);ceil=new T.Group();base.add(ceil);stair=new T.Group();base.add(stair);levels.push({base,shell,furn,ceil,stair})
 if(l==-1){
-floor(695,612,799,667);floor(736,484,796,613,tile);floor(800,484,982,667)
+floor(695,612,799,667);floor(736,484,796,612,tile);floor(799,484,982,667)
 chain([[578,618],[683,618],[683,610]],7);W(526,671,986,671,8);W(526,671,526,618);block(526,618,578,618);frame(683,610,726,610);garage()
 chain([[726,610],[733,610],[733,481],[986,481],[986,487]])
 frame(986,487,986,530,'win',1,1.26);W(986,530,986,671)
@@ -140,11 +146,14 @@ W(733,612,743,612);W(776,612,799,612);frame(743,612,776,612);W(799,481,799,625);
 closet(816,497,5)
 for(let i=0;i<2;i++){b(751,499,25,26,.84,.85*i,white);let o=cyl(751,512,8,.04,.43+.85*i,dark);o.rotation.x=pi/2}
 basin(780,496,0);group=furn;desk(905,544,75,pi);sofa(950,641,43,.63);table(958,610,8,.4);plant(854,503)
-group=ceil;floor(695,614,987,671,white,H+.12);floor(731,481,987,615,white,H+.12);for(let x of [740,836,942])light(x,642);light(767,548);light(889,535)
+group=ceil;floor(695,614,987,671,white,H+.12);floor(731,481,987,614,white,H+.12);for(let x of [740,836,942])light(x,642);light(767,548);light(889,535)
 group=shell;b(1001,508,2,52,1.4,1.15,'#cccabe')
 }else{
 let eg=l==0,outer=[[500,354],[747,354],[756,349],[890,581],[744,667],[695,667],[695,621],[575,621],[575,568],[529,568],[529,467],[500,467]]
-slab(outer,wood);group=ceil;slab(outer,white,H+.3,.3);if(!eg){floor(528,568,575,621,white,H+.12);floor(528,621,695,667,white,H+.12)}
+// Each finish has its own footprint. Keep the ceiling below the next floor slab.
+const bath=eg?[[613,531],[687,531],[687,613],[582,613],[582,576],[613,576]]:[[582,533],[681,533],[681,613],[582,613]]
+slab(outer,wood,0,.11,[bath]);slab(bath,tile)
+group=ceil;slab(outer,white,H+.16,.16);if(!eg){floor(528,568,575,621,white,H+.12);floor(528,621,695,667,white,H+.12)}
 for(let p of [[551,509],[645,489],[648,553],[665,599],...(eg?[[553,384],[553,444],[598,392],[598,449]]:[])])light(...p)
 group=shell
 chain([[493,383],[493,347],[746,347],[756,341]],14);frame(493,383,493,440,'win',1,eg?.94:.15);chain([[493,440],[493,476],[521,476]],14)
@@ -160,7 +169,7 @@ line(754,343,955,228,10,H,0,wall);block(754,343,955,228,10)
 for(let p of [[947,253,1097,253],[1097,253,1097,539],[1097,539,963,539],[963,539,947,549],[945,551,888,584]]){block(...p,10);line(...p,13,1.03,0,'#60804a');for(let i=0;i<30;i++)ball(p[0]+i*(p[2]-p[0])/30,p[1]+i*(p[3]-p[1])/30,9,9,.28,.93+rnd()*.2,i%2?'#61864a':'#789855')}
 group=ceil;slab([[757,348],[827,308],[959,540],[888,581]],white,H+.15,.15);group=shell
 chain([[578,621],[578,572],[609,572],[609,527],[618,527]]);frame(618,527,651,527);chain([[651,527],[691,527],[691,617],[578,617]])
-floor(613,531,687,613,tile,.006);floor(582,576,614,613,tile,.006)
+
 b(682,572,10,82,2.5,0,tile);b(630,612,95,1,2.5,0,tile);b(586,595,8,38,2.5,0,tile);shower(621,613,621,577);rain(592,595,1);basin(666,549,pi/2);wc(665,594,pi/2)
 closet(591,537,2)
 for(let z of [367,455])unit(514,z,25,25,2.48,'#c2b7a8')
@@ -181,7 +190,7 @@ for(let p of [[754,346,827,307],[827,307,899,441],[899,441,899,478],[899,478,938
 W(658,354,658,473);W(524,472,592,472);frame(592,472,626,472);W(626,472,690,472);frame(690,472,724,472);chain([[724,472],[733,472],[754,513],[835,466]])
 W(689,531,704,522);frame(704,522,734,505);W(734,505,746,499)
 chain([[578,621],[578,529],[587,529]]);frame(587,529,621,529);chain([[621,529],[687,529],[685,531],[685,668]]);W(578,617,685,617)
-floor(582,533,681,613,tile,.005);b(632,606,99,13,2.5,0,tile);b(680,567,2,69,2.5,0,tile);rain(677,581,-1);shower(648,600,648,534);basin(603,588,pi);wc(632,588,pi)
+b(632,606,99,13,2.5,0,tile);b(680,567,2,69,2.5,0,tile);rain(677,581,-1);shower(648,600,648,534);basin(603,588,pi);wc(632,588,pi)
 group=furn;closet(642,431,2);closet(674,431,2);closet(701,591,3);bed(605,378,40,-pi/2);bed(709,378,40,pi/2);bed(803,575,78,-pi/6);desk(537,455,52,pi);desk(775,479,52,pi-pi/6);table(845,389,11,.49);plant(863,439,6)
 }}
 if(l<1){group=stair;stairs()}
@@ -194,7 +203,7 @@ group=levels[2].shell;b(760,345,16,9,D,0,white,-pi/6);b(893,577,15,10,D,0,white,
 let shadeCanvas=document.createElement('canvas');shadeCanvas.width=shadeCanvas.height=128
 let ctx=shadeCanvas.getContext('2d'),gradient=ctx.createRadialGradient(64,64,0,64,64,64)
 gradient.addColorStop(0,'rgba(40,24,10,.47)');gradient.addColorStop(.48,'rgba(42,31,18,.24)');gradient.addColorStop(1,'rgba(42,31,18,0)');ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128)
-let shade=new T.MeshBasicMaterial({map:new T.CanvasTexture(shadeCanvas),transparent:true,depthWrite:false})
+let shade=new T.MeshBasicMaterial({map:new T.CanvasTexture(shadeCanvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
 for(let o of levels)for(let g of [o.furn,o.shell]){
  for(let m of [...g.children]){
  let p=m.position;m.geometry.computeBoundingBox();let bb=m.geometry.boundingBox,size=bb.getSize(new T.Vector3())
@@ -245,7 +254,14 @@ $('garage').onclick=()=>go(garageView?14:15,true);
 $('mode').onclick=()=>{if(!travel){overview=!overview;visibility()}}
 $('decor').onclick=()=>{decor=!decor;$('decor').classList.toggle('on',decor);visibility()}
 $('info').onclick=()=>$('about').showModal()
-setTimeout(()=>$('tip').hidden=true,5000);function resize(){renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.fov=overview?48:camera.aspect<1?81:67;camera.updateProjectionMatrix();dirty=true}
+const lens=$('lens')
+try{const saved=localStorage.getItem('a2-lens');if(['normal','wide','extra'].includes(saved))lens.value=saved}catch{}
+lens.onchange=()=>{try{localStorage.setItem('a2-lens',lens.value)}catch{}resize()}
+function walkFov(aspect){
+ const [portrait,landscape]={normal:[81,67],wide:[107,83],extra:[116,92]}[lens.value]
+ return T.MathUtils.lerp(portrait,landscape,T.MathUtils.smoothstep(aspect,.55,1.6))
+}
+setTimeout(()=>$('tip').hidden=true,5000);function resize(){renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.near=overview?.4:.09;camera.fov=overview?48:walkFov(camera.aspect);camera.updateProjectionMatrix();dirty=true}
 window.onresize=resize
 function clear(a,b){
 if(decor&&f===-1)for(let [u,v] of [[691,452],[691,630],[1198,630],[1190,452]])if(Math.abs(a-gx(u))<100&&Math.abs(b-gz(v))<44)return false
