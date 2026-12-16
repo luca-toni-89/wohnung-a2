@@ -1,4 +1,8 @@
-# wohnung-a2
+# Wohnung A2 · Würenlos
+
+**[Rundgang starten](https://a2-rundgang-7xq27.luca-congiu-1989.chatgpt.site)** · **[In der Tiefgarage starten](https://a2-rundgang-7xq27.luca-congiu-1989.chatgpt.site/#garage)**
+
+Die beiden Links öffnen die private Vorschau mit ChatGPT-Anmeldung.
 
 Begehbares 3D-Modell der Wohnung A2 in Würenlos. Öffne die index.html oder rufe auf GitHub Pages den Pfad /wohnung-a2/ auf. Der Zusatz #garage öffnet direkt die Tiefgarage.
 
